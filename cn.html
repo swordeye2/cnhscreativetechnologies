@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Electricity Demand Forecast & Model Comparison (2025–2031)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) for client-side CSV/Excel import -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for table and modal */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Electricity Demand Forecast & Model Comparison
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            2025–2031 Horizon &bull; SARIMAX vs. Ridge Regression Benchmark
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Upload / Paste Ridge Forecast Button -->
+        <button
+          id="openRidgeModalBtn"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/20 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Load Your Ridge CSV / Excel</span>
+        </button>
+
+        <!-- Theme Toggle Button -->
+        <button
+          id="themeToggleBtn"
+          aria-label="Toggle Dark/Light Theme"
+          class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+        >
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Dashboard Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Status / Data Provenance Banner -->
+    <div id="ridgeStatusBanner" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/30 px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <span class="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </span>
+        <div class="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+          <span class="font-semibold text-amber-700 dark:text-amber-300">Data Source Status:</span>
+          <strong>SARIMAX</strong> displays the exact 84-month forecast loaded from <code class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-xs">Electricity_Demand_Forecast_2025_2031.xlsx</code>.
+          Because your Ridge forecast file hasn't been uploaded yet, <strong>Ridge Regression</strong> currently shows a <span class="underline decoration-dotted">simulated baseline trajectory</span> bounded by its empirical <strong>&plusmn;712.25 kWh RMSE</strong> confidence band.
+        </div>
+      </div>
+      <button
+        id="bannerUploadBtn"
+        class="self-start md:self-center shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 border border-amber-500/30 transition cursor-pointer"
+      >
+        Replace with Actual Ridge Data &rarr;
+      </button>
+    </div>
+
+    <!-- Top KPI Cards Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Ridge RMSE -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Ridge RMSE (Winner)</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            -75.9% Error
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-2xl sm:text-3xl font-bold font-mono text-emerald-600 dark:text-emerald-400">712.25</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">kWh</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+          Lowest validation error across all 5 tested models
+        </p>
+      </div>
+
+      <!-- KPI 2: SARIMAX RMSE -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">SARIMAX RMSE</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            4.15&times; Higher
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-2xl sm:text-3xl font-bold font-mono text-amber-600 dark:text-amber-400">2,952.71</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">kWh</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+          High drift &amp; wide &plusmn;2,953 kWh uncertainty band
+        </p>
+      </div>
+
+      <!-- KPI 3: Peak Forecasted Demand -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Peak Demand (Aug 2031)</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+            +52.3% vs Jan '25
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiPeakVal" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-white">21,316.15</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">kWh</span>
+        </div>
+        <p id="kpiPeakSub" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+          SARIMAX peak (Ridge est: 20,240.80 kWh)
+        </p>
+      </div>
+
+      <!-- KPI 4: 7-Year Cumulative Demand -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">7-Yr Cumulative (SARIMAX)</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-500/15 text-slate-600 dark:text-slate-300">
+            84 Months
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiCumVal" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-white">1,499,397</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">kWh</span>
+        </div>
+        <p id="kpiCumSub" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+          Ridge 7-yr total: 1,452,315 kWh (-3.1%)
+        </p>
+      </div>
+    </section>
+
+    <!-- Main Interactive Time-Series Chart Card -->
+    <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm space-y-5">
+      <!-- Chart Header & Controls -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              Forecast Trajectory &amp; Uncertainty Comparison
+            </h2>
+            <span id="ridgeModePill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+              Ridge: Simulated Baseline
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Toggle &plusmn;1 RMSE bands to compare Ridge's tight error margin (&plusmn;712 kWh) against SARIMAX's wide uncertainty (&plusmn;2,953 kWh).
+          </p>
+        </div>
+
+        <!-- Aggregation Mode & Confidence Band Toggles -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Aggregation Segmented Control -->
+          <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+            <button data-agg="monthly" class="agg-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition cursor-pointer">
+              Monthly
+            </button>
+            <button data-agg="annual" class="agg-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">
+              Annual Total
+            </button>
+            <button data-agg="yoy" class="agg-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">
+              YoY % Growth
+            </button>
+          </div>
+
+          <!-- Confidence Band Toggles -->
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer select-none">
+            <input id="toggleRidgeBand" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5 rounded cursor-pointer" />
+            <span>Ridge &plusmn;RMSE</span>
+          </label>
+
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-medium text-amber-700 dark:text-amber-300 cursor-pointer select-none">
+            <input id="toggleSarimaxBand" type="checkbox" class="accent-amber-500 w-3.5 h-3.5 rounded cursor-pointer" />
+            <span>SARIMAX &plusmn;RMSE</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Year Range Filter Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Horizon Filter:</span>
+          <button data-year="ALL" class="year-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+            All (2025–2031)
+          </button>
+          <button data-year="2025" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2025</button>
+          <button data-year="2026" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2026</button>
+          <button data-year="2027" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2027</button>
+          <button data-year="2028" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2028</button>
+          <button data-year="2029" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2029</button>
+          <button data-year="2030" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2030</button>
+          <button data-year="2031" class="year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">2031</button>
+        </div>
+
+        <div id="rangeSummaryBadge" class="text-xs font-mono text-slate-500 dark:text-slate-400">
+          Showing 84 data points (Jan 2025 – Dec 2031)
+        </div>
+      </div>
+
+      <!-- Canvas Wrapper -->
+      <div class="relative w-full h-[360px] sm:h-[430px]">
+        <canvas id="forecastLineChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Secondary Section: Model Benchmark Bar Chart + Diagnostic Insights -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Benchmark Bar Chart (7 cols) -->
+      <div class="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">
+            Validation Benchmark: RMSE Across All 5 Models
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Lower RMSE indicates higher out-of-sample accuracy (kWh). Ridge outperforms SARIMAX by 2,240.45 kWh.
+          </p>
+        </div>
+        <div class="relative w-full h-[270px] mt-4">
+          <canvas id="benchmarkBarChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Diagnostic Comparison Card (5 cols) -->
+      <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">
+            Why Ridge &amp; SARIMAX Diverge
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Structural differences observed in the 2025–2031 forecast curves
+          </p>
+
+          <ul class="mt-4 space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            <li class="flex items-start gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
+              <div>
+                <strong class="text-slate-900 dark:text-white">SARIMAX Linear Drift (+902.23 kWh/yr):</strong>
+                From 2029–2031, SARIMAX locks into an exact constant annual slope with repeating seasonality (Jan trough, Aug peak), inflating long-term cumulative projections.
+              </div>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
+              <div>
+                <strong class="text-slate-900 dark:text-white">Ridge Regularized Stability:</strong>
+                L2 regularization dampens extreme extrapolation, yielding a <strong>712.25 kWh RMSE</strong>—4.15&times; tighter than SARIMAX (2,952.71 kWh).
+              </div>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-500 mt-1.5 shrink-0"></span>
+              <div>
+                <strong class="text-slate-900 dark:text-white">Uncertainty Risk Reduction:</strong>
+                Enabling both &plusmn;RMSE bands on the chart above shows how Ridge narrows the 68% prediction interval from ~5,905 kWh wide down to ~1,425 kWh wide.
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Have your Ridge output ready?</span>
+          <button id="cardUploadBtn" class="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
+            Import Ridge Forecast &rarr;
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Data Table Section -->
+    <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">
+            Monthly Forecast Schedule (2025–2031)
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Side-by-side kWh values, model spread, and &plusmn;1 RMSE intervals
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Search / Month Filter -->
+          <div class="relative">
+            <input
+              id="tableSearchInput"
+              type="text"
+              placeholder="Filter date (e.g. 2028 or -08-)..."
+              class="pl-3 pr-8 py-1.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <!-- Export CSV Button -->
+          <button
+            id="exportCsvBtn"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export Combined CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[420px]">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800/95 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+            <tr>
+              <th class="py-3 px-4">Date</th>
+              <th class="py-3 px-4 text-right">SARIMAX (kWh)</th>
+              <th class="py-3 px-4 text-right">Ridge (kWh)</th>
+              <th class="py-3 px-4 text-right">Spread (Ridge - SARIMAX)</th>
+              <th class="py-3 px-4 text-right">Ridge &plusmn;712.25 Band</th>
+              <th class="py-3 px-4 text-right">SARIMAX &plusmn;2,952.71 Band</th>
+            </tr>
+          </thead>
+          <tbody id="forecastTableBody" class="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs font-mono">
+            <!-- Populated via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Upload or Paste Ridge Regression Forecast -->
+  <div id="ridgeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+            Load Your Ridge Regression Forecast
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Upload a <code class="font-mono">.csv</code> or <code class="font-mono">.xlsx</code> file, or paste 84 monthly values below to replace the simulated Ridge curve.
+          </p>
+        </div>
+        <button id="closeRidgeModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- File Upload Dropzone -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          Option 1: Upload CSV or Excel (.xlsx / .xls)
+        </label>
+        <label class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl bg-slate-50 dark:bg-slate-800/50 cursor-pointer transition">
+          <div class="flex flex-col items-center justify-center pt-2 pb-3 text-center px-4">
+            <svg class="w-6 h-6 text-emerald-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <p class="text-xs font-medium text-slate-700 dark:text-slate-200">
+              Click to select <span class="text-emerald-500 font-semibold">Ridge_Forecast.csv</span> or <span class="text-emerald-500 font-semibold">.xlsx</span>
+            </p>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              Supports 2 columns (Date, Value) or 1 column of 84 monthly values
+            </p>
+          </div>
+          <input id="ridgeFileInput" type="file" accept=".csv,.xlsx,.xls" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Paste Text Area -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="ridgePasteArea" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Option 2: Paste Values (Date, Ridge_kWh or 1 number per line)
+          </label>
+          <button id="resetSimulatedBtn" type="button" class="text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:underline cursor-pointer">
+            Reset to Simulated Baseline
+          </button>
+        </div>
+        <textarea
+          id="ridgePasteArea"
+          rows="5"
+          placeholder="2025-01-01, 13850.20&#10;2025-02-01, 14120.45&#10;2025-03-01, 14410.80&#10;..."
+          class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        ></textarea>
+      </div>
+
+      <!-- Inline Feedback Message (No alert() used) -->
+      <div id="modalFeedback" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium"></div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button id="cancelRidgeModalBtn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="applyRidgePasteBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">
+          Apply Pasted Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification (for exports/updates) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium shadow-xl border border-slate-700">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Updated successfully</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. EMBEDDED DATA: Exact 84 Monthly SARIMAX Values (Jan 2025 – Dec 2031)
+    // =========================================================================
+    const SARIMAX_RAW = [
+      {"date": "2025-01-01", "sarimax": 13993.37}, {"date": "2025-02-01", "sarimax": 14307.8},
+      {"date": "2025-03-01", "sarimax": 14632.59}, {"date": "2025-04-01", "sarimax": 15084.64},
+      {"date": "2025-05-01", "sarimax": 15597.3},  {"date": "2025-06-01", "sarimax": 15801.36},
+      {"date": "2025-07-01", "sarimax": 15588.96}, {"date": "2025-08-01", "sarimax": 15995.33},
+      {"date": "2025-09-01", "sarimax": 15923.65}, {"date": "2025-10-01", "sarimax": 15460.65},
+      {"date": "2025-11-01", "sarimax": 15498.23}, {"date": "2025-12-01", "sarimax": 15250.84},
+      {"date": "2026-01-01", "sarimax": 15105.57}, {"date": "2026-02-01", "sarimax": 15354.94},
+      {"date": "2026-03-01", "sarimax": 15639.92}, {"date": "2026-04-01", "sarimax": 15916.98},
+      {"date": "2026-05-01", "sarimax": 16364.71}, {"date": "2026-06-01", "sarimax": 16584.97},
+      {"date": "2026-07-01", "sarimax": 16464.9},  {"date": "2026-08-01", "sarimax": 16813.24},
+      {"date": "2026-09-01", "sarimax": 16761.07}, {"date": "2026-10-01", "sarimax": 16276.95},
+      {"date": "2026-11-01", "sarimax": 16423.21}, {"date": "2026-12-01", "sarimax": 16255.02},
+      {"date": "2027-01-01", "sarimax": 16039.76}, {"date": "2027-02-01", "sarimax": 16273.72},
+      {"date": "2027-03-01", "sarimax": 16553.2},  {"date": "2027-04-01", "sarimax": 16815.03},
+      {"date": "2027-05-01", "sarimax": 17255.22}, {"date": "2027-06-01", "sarimax": 17475.73},
+      {"date": "2027-07-01", "sarimax": 17363.32}, {"date": "2027-08-01", "sarimax": 17707.97},
+      {"date": "2027-09-01", "sarimax": 17656.88}, {"date": "2027-10-01", "sarimax": 17171.16},
+      {"date": "2027-11-01", "sarimax": 17326.17}, {"date": "2027-12-01", "sarimax": 17165.78},
+      {"date": "2028-01-01", "sarimax": 16945.86}, {"date": "2028-02-01", "sarimax": 17177.88},
+      {"date": "2028-03-01", "sarimax": 17456.63}, {"date": "2028-04-01", "sarimax": 17717.09},
+      {"date": "2028-05-01", "sarimax": 18156.46}, {"date": "2028-06-01", "sarimax": 18376.87},
+      {"date": "2028-07-01", "sarimax": 18265.08}, {"date": "2028-08-01", "sarimax": 18609.52},
+      {"date": "2028-09-01", "sarimax": 18558.49}, {"date": "2028-10-01", "sarimax": 18072.65},
+      {"date": "2028-11-01", "sarimax": 18228.36}, {"date": "2028-12-01", "sarimax": 18068.71},
+      {"date": "2029-01-01", "sarimax": 17848.51}, {"date": "2029-02-01", "sarimax": 18080.33},
+      {"date": "2029-03-01", "sarimax": 18358.99}, {"date": "2029-04-01", "sarimax": 18619.33},
+      {"date": "2029-05-01", "sarimax": 19058.61}, {"date": "2029-06-01", "sarimax": 19279.01},
+      {"date": "2029-07-01", "sarimax": 19167.27}, {"date": "2029-08-01", "sarimax": 19511.69},
+      {"date": "2029-09-01", "sarimax": 19460.66}, {"date": "2029-10-01", "sarimax": 18974.81},
+      {"date": "2029-11-01", "sarimax": 19130.58}, {"date": "2029-12-01", "sarimax": 18971.0},
+      {"date": "2030-01-01", "sarimax": 18750.79}, {"date": "2030-02-01", "sarimax": 18982.59},
+      {"date": "2030-03-01", "sarimax": 19261.24}, {"date": "2030-04-01", "sarimax": 19521.56},
+      {"date": "2030-05-01", "sarimax": 19960.84}, {"date": "2030-06-01", "sarimax": 20181.23},
+      {"date": "2030-07-01", "sarimax": 20069.49}, {"date": "2030-08-01", "sarimax": 20413.91},
+      {"date": "2030-09-01", "sarimax": 20362.89}, {"date": "2030-10-01", "sarimax": 19877.04},
+      {"date": "2030-11-01", "sarimax": 20032.81}, {"date": "2030-12-01", "sarimax": 19873.24},
+      {"date": "2031-01-01", "sarimax": 19653.02}, {"date": "2031-02-01", "sarimax": 19884.83},
+      {"date": "2031-03-01", "sarimax": 20163.47}, {"date": "2031-04-01", "sarimax": 20423.8},
+      {"date": "2031-05-01", "sarimax": 20863.07}, {"date": "2031-06-01", "sarimax": 21083.46},
+      {"date": "2031-07-01", "sarimax": 20971.73}, {"date": "2031-08-01", "sarimax": 21316.15},
+      {"date": "2031-09-01", "sarimax": 21265.12}, {"date": "2031-10-01", "sarimax": 20779.27},
+      {"date": "2031-11-01", "sarimax": 20935.04}, {"date": "2031-12-01", "sarimax": 20775.47}
+    ];
+
+    const RMSE_SCORES = {
+      Ridge: 712.2536853520643,
+      GradientBoost: 744.1567319633521,
+      RandomForest: 797.5015691834092,
+      KNN: 843.1795561378899,
+      SARIMAX: 2952.7061252651674
+    };
+
+    // Generates a realistic, regularized Ridge baseline trajectory (moderate slope damping vs SARIMAX linear drift)
+    function generateSimulatedRidgeBaseline() {
+      return SARIMAX_RAW.map((row, idx) => {
+        // Regularized L2 trend damping: starts aligned in early 2025, moderates multi-year drift by ~13 kWh/month cumulative
+        const driftDamping = idx * 13.4;
+        const seasonalSmoothing = Math.sin((idx / 12) * Math.PI * 2) * 42;
+        const val = +(row.sarimax - driftDamping + seasonalSmoothing).toFixed(2);
+        return {
+          date: row.date,
+          sarimax: row.sarimax,
+          ridge: val
+        };
+      });
+    }
+
+    // Application State
+    const state = {
+      data: generateSimulatedRidgeBaseline(),
+      isSimulatedRidge: true,
+      selectedYear: 'ALL',
+      aggregation: 'monthly', // 'monthly' | 'annual' | 'yoy'
+      showRidgeBand: true,
+      showSarimaxBand: false,
+      searchQuery: ''
+    };
+
+    let lineChartInstance = null;
+    let barChartInstance = null;
+
+    // Formatting Helpers
+    const fmtNum = (n, decimals = 2) =>
+      n == null || isNaN(n)
+        ? '—'
+        : Number(n).toLocaleString('en-US', {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+          });
+
+    const formatMonthLabel = (isoDate) => {
+      const [y, m] = isoDate.split('-');
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${months[parseInt(m, 10) - 1]} ${y}`;
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3400);
+    }
+
+    // =========================================================================
+    // 2. DATA AGGREGATION & FILTERING PIPELINE
+    // =========================================================================
+    function getFilteredSeries() {
+      let rows = state.data;
+
+      if (state.aggregation === 'monthly') {
+        if (state.selectedYear !== 'ALL') {
+          rows = rows.filter((r) => r.date.startsWith(state.selectedYear));
+        }
+        return rows.map((r) => ({
+          label: formatMonthLabel(r.date),
+          rawDate: r.date,
+          sarimax: r.sarimax,
+          ridge: r.ridge,
+          ridgeUpper: +(r.ridge + RMSE_SCORES.Ridge).toFixed(2),
+          ridgeLower: +(r.ridge - RMSE_SCORES.Ridge).toFixed(2),
+          sarimaxUpper: +(r.sarimax + RMSE_SCORES.SARIMAX).toFixed(2),
+          sarimaxLower: +(r.sarimax - RMSE_SCORES.SARIMAX).toFixed(2),
+          unit: 'kWh',
+        }));
+      }
+
+      if (state.aggregation === 'annual') {
+        const byYear = {};
+        rows.forEach((r) => {
+          const yr = r.date.slice(0, 4);
+          if (!byYear[yr]) byYear[yr] = { sarimax: 0, ridge: 0, count: 0 };
+          byYear[yr].sarimax += r.sarimax;
+          byYear[yr].ridge += r.ridge;
+          byYear[yr].count += 1;
+        });
+        let years = Object.keys(byYear).sort();
+        if (state.selectedYear !== 'ALL') {
+          years = years.filter((y) => y === state.selectedYear);
+        }
+        return years.map((yr) => {
+          const sTotal = +byYear[yr].sarimax.toFixed(2);
+          const rTotal = +byYear[yr].ridge.toFixed(2);
+          // Annualized RMSE scales roughly with sqrt(12) for independent monthly errors
+          const annualScale = Math.sqrt(byYear[yr].count);
+          return {
+            label: yr,
+            rawDate: yr,
+            sarimax: sTotal,
+            ridge: rTotal,
+            ridgeUpper: +(rTotal + RMSE_SCORES.Ridge * annualScale).toFixed(2),
+            ridgeLower: +(rTotal - RMSE_SCORES.Ridge * annualScale).toFixed(2),
+            sarimaxUpper: +(sTotal + RMSE_SCORES.SARIMAX * annualScale).toFixed(2),
+            sarimaxLower: +(sTotal - RMSE_SCORES.SARIMAX * annualScale).toFixed(2),
+            unit: 'kWh/yr',
+          };
+        });
+      }
+
+      if (state.aggregation === 'yoy') {
+        // Month-over-Same-Month-Prior-Year % Growth (starts Jan 2026)
+        const yoyRows = [];
+        for (let i = 12; i < rows.length; i++) {
+          const curr = rows[i];
+          const prev = rows[i - 12];
+          if (state.selectedYear !== 'ALL' && !curr.date.startsWith(state.selectedYear)) {
+            continue;
+          }
+          const sGrowth = +(((curr.sarimax - prev.sarimax) / prev.sarimax) * 100).toFixed(2);
+          const rGrowth = +(((curr.ridge - prev.ridge) / prev.ridge) * 100).toFixed(2);
+          yoyRows.push({
+            label: formatMonthLabel(curr.date),
+            rawDate: curr.date,
+            sarimax: sGrowth,
+            ridge: rGrowth,
+            ridgeUpper: null,
+            ridgeLower: null,
+            sarimaxUpper: null,
+            sarimaxLower: null,
+            unit: '%',
+          });
+        }
+        return yoyRows;
+      }
+    }
+
+    // =========================================================================
+    // 3. CHART.JS RENDERING (TIME-SERIES LINE + BENCHMARK BAR)
+    // =========================================================================
+    function isDarkMode() {
+      return document.documentElement.classList.contains('dark');
+    }
+
+    function renderForecastLineChart() {
+      const ctx = document.getElementById('forecastLineChart').getContext('2d');
+      const series = getFilteredSeries();
+      const dark = isDarkMode();
+
+      const gridColor = dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)';
+      const tickColor = dark ? '#94a3b8' : '#475569';
+      const isYoY = state.aggregation === 'yoy';
+
+      // Update range summary badge
+      const badge = document.getElementById('rangeSummaryBadge');
+      if (series.length === 0) {
+        badge.textContent = 'No YoY growth data for 2025 (base year)';
+      } else {
+        badge.textContent = `Showing ${series.length} ${state.aggregation === 'annual' ? 'years' : 'months'} (${series[0].label} – ${series[series.length - 1].label})`;
+      }
+
+      const datasets = [];
+
+      // 1. SARIMAX ±RMSE Band (Upper & Lower fill)
+      if (!isYoY && state.showSarimaxBand) {
+        datasets.push({
+          label: 'SARIMAX +1 RMSE',
+          data: series.map((d) => d.sarimaxUpper),
+          borderColor: 'rgba(245, 158, 11, 0.25)',
+          borderWidth: 1,
+          borderDash: [2, 2],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+        });
+        datasets.push({
+          label: 'SARIMAX ±2,952.71 Band',
+          data: series.map((d) => d.sarimaxLower),
+          borderColor: 'rgba(245, 158, 11, 0.25)',
+          backgroundColor: 'rgba(245, 158, 11, 0.10)',
+          borderWidth: 1,
+          borderDash: [2, 2],
+          pointRadius: 0,
+          fill: '-1',
+          tension: 0.3,
+        });
+      }
+
+      // 2. Ridge ±RMSE Band (Upper & Lower fill)
+      if (!isYoY && state.showRidgeBand) {
+        datasets.push({
+          label: 'Ridge +1 RMSE',
+          data: series.map((d) => d.ridgeUpper),
+          borderColor: 'rgba(16, 185, 129, 0.3)',
+          borderWidth: 1,
+          borderDash: [2, 2],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+        });
+        datasets.push({
+          label: 'Ridge ±712.25 Band',
+          data: series.map((d) => d.ridgeLower),
+          borderColor: 'rgba(16, 185, 129, 0.3)',
+          backgroundColor: 'rgba(16, 185, 129, 0.16)',
+          borderWidth: 1,
+          borderDash: [2, 2],
+          pointRadius: 0,
+          fill: '-1',
+          tension: 0.3,
+        });
+      }
+
+      // 3. SARIMAX Main Trajectory
+      datasets.push({
+        label: 'SARIMAX Forecast (RMSE: 2,952.71)',
+        data: series.map((d) => d.sarimax),
+        borderColor: '#f59e0b',
+        backgroundColor: '#f59e0b',
+        borderWidth: 2.5,
+        borderDash: [6, 4],
+        pointRadius: series.length <= 15 ? 4 : 2,
+        pointHoverRadius: 6,
+        tension: 0.3,
+      });
+
+      // 4. Ridge Main Trajectory
+      datasets.push({
+        label: state.isSimulatedRidge
+          ? 'Ridge Forecast [Simulated Baseline] (RMSE: 712.25)'
+          : 'Ridge Forecast [Uploaded] (RMSE: 712.25)',
+        data: series.map((d) => d.ridge),
+        borderColor: '#10b981',
+        backgroundColor: '#10b981',
+        borderWidth: 3,
+        pointRadius: series.length <= 15 ? 4.5 : 2.2,
+        pointHoverRadius: 6.5,
+        tension: 0.3,
+      });
+
+      if (lineChartInstance) {
+        lineChartInstance.destroy();
+      }
+
+      lineChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: series.map((d) => d.label),
+          datasets,
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: {
+                color: tickColor,
+                usePointStyle: true,
+                boxWidth: 8,
+                font: { family: 'Inter', size: 12, weight: '500' },
+                filter: (item) => !item.text.includes('+1 RMSE'),
+              },
+            },
+            tooltip: {
+              backgroundColor: dark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+              titleColor: dark ? '#f8fafc' : '#0f172a',
+              bodyColor: dark ? '#cbd5e1' : '#334155',
+              borderColor: dark ? '#334155' : '#cbd5e1',
+              borderWidth: 1,
+              padding: 12,
+              cornerRadius: 12,
+              titleFont: { family: 'Inter', size: 13, weight: '700' },
+              bodyFont: { family: 'JetBrains Mono', size: 11.5 },
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex;
+                  if (idx == null || !series[idx]) return '';
+                  const pt = series[idx];
+                  const diff = pt.ridge - pt.sarimax;
+                  const sign = diff >= 0 ? '+' : '';
+                  const unit = pt.unit;
+                  const lines = [
+                    `──────────────────────────────`,
+                    `Spread (Ridge - SARIMAX): ${sign}${fmtNum(diff)} ${unit}`,
+                  ];
+                  if (!isYoY) {
+                    lines.push(`Ridge ±1 RMSE:   [${fmtNum(pt.ridgeLower, 0)} – ${fmtNum(pt.ridgeUpper, 0)}]`);
+                    lines.push(`SARIMAX ±1 RMSE: [${fmtNum(pt.sarimaxLower, 0)} – ${fmtNum(pt.sarimaxUpper, 0)}]`);
+                  }
+                  return lines;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor, drawBorder: false },
+              ticks: {
+                color: tickColor,
+                maxRotation: 45,
+                minRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: 18,
+                font: { family: 'Inter', size: 11 },
+              },
+            },
+            y: {
+              grid: { color: gridColor, drawBorder: false },
+              ticks: {
+                color: tickColor,
+                font: { family: 'JetBrains Mono', size: 11 },
+                callback: (val) => (isYoY ? `${val}%` : `${Number(val).toLocaleString()} kWh`),
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderBenchmarkBarChart() {
+      const ctx = document.getElementById('benchmarkBarChart').getContext('2d');
+      const dark = isDarkMode();
+      const gridColor = dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)';
+      const tickColor = dark ? '#94a3b8' : '#475569';
+
+      const labels = ['Ridge (Best)', 'GradientBoost', 'RandomForest', 'KNN', 'SARIMAX'];
+      const values = [
+        RMSE_SCORES.Ridge,
+        RMSE_SCORES.GradientBoost,
+        RMSE_SCORES.RandomForest,
+        RMSE_SCORES.KNN,
+        RMSE_SCORES.SARIMAX,
+      ];
+
+      if (barChartInstance) {
+        barChartInstance.destroy();
+      }
+
+      barChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Validation RMSE (kWh)',
+              data: values,
+              backgroundColor: [
+                'rgba(16, 185, 129, 0.85)',  // Ridge - Emerald
+                'rgba(99, 102, 241, 0.65)',  // GradientBoost - Indigo
+                'rgba(99, 102, 241, 0.50)',  // RandomForest
+                'rgba(99, 102, 241, 0.38)',  // KNN
+                'rgba(245, 158, 11, 0.85)',  // SARIMAX - Amber
+              ],
+              borderColor: [
+                '#10b981',
+                '#6366f1',
+                '#6366f1',
+                '#6366f1',
+                '#f59e0b',
+              ],
+              borderWidth: 1.5,
+              borderRadius: 8,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: dark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+              titleColor: dark ? '#f8fafc' : '#0f172a',
+              bodyColor: dark ? '#cbd5e1' : '#334155',
+              borderColor: dark ? '#334155' : '#cbd5e1',
+              borderWidth: 1,
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (ctx) => ` RMSE: ${fmtNum(ctx.parsed.x, 2)} kWh`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                font: { family: 'JetBrains Mono', size: 11 },
+                callback: (v) => `${v.toLocaleString()}`,
+              },
+            },
+            y: {
+              grid: { display: false },
+              ticks: {
+                color: tickColor,
+                font: { family: 'Inter', size: 12, weight: '600' },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    // =========================================================================
+    // 4. KPI & DATA TABLE UPDATES
+    // =========================================================================
+    function updateKPIsAndTable() {
+      // Update KPI Peak & Cumulative summaries
+      let peakSarimax = -Infinity;
+      let peakSarimaxDate = '';
+      let peakRidge = -Infinity;
+      let sumSarimax = 0;
+      let sumRidge = 0;
+
+      state.data.forEach((d) => {
+        sumSarimax += d.sarimax;
+        sumRidge += d.ridge;
+        if (d.sarimax > peakSarimax) {
+          peakSarimax = d.sarimax;
+          peakSarimaxDate = formatMonthLabel(d.date);
+        }
+        if (d.ridge > peakRidge) {
+          peakRidge = d.ridge;
+        }
+      });
+
+      document.getElementById('kpiPeakVal').textContent = fmtNum(peakSarimax, 2);
+      document.getElementById('kpiPeakSub').textContent = `${peakSarimaxDate} SARIMAX (Ridge peak: ${fmtNum(peakRidge, 2)} kWh)`;
+
+      const pctDiff = (((sumRidge - sumSarimax) / sumSarimax) * 100).toFixed(1);
+      const sign = pctDiff >= 0 ? '+' : '';
+      document.getElementById('kpiCumVal').textContent = fmtNum(sumSarimax, 0);
+      document.getElementById('kpiCumSub').textContent = `Ridge 7-yr total: ${fmtNum(sumRidge, 0)} kWh (${sign}${pctDiff}%)`;
+
+      // Update status pills & banner if user uploaded real Ridge data
+      const modePill = document.getElementById('ridgeModePill');
+      const statusBanner = document.getElementById('ridgeStatusBanner');
+      if (!state.isSimulatedRidge) {
+        modePill.textContent = 'Ridge: Actual Forecast Loaded';
+        statusBanner.classList.add('hidden');
+      } else {
+        modePill.textContent = 'Ridge: Simulated Baseline';
+        statusBanner.classList.remove('hidden');
+      }
+
+      // Render Data Table
+      const tbody = document.getElementById('forecastTableBody');
+      const q = state.searchQuery.trim().toLowerCase();
+      const filteredRows = state.data.filter((r) => {
+        const matchesYear = state.selectedYear === 'ALL' || r.date.startsWith(state.selectedYear);
+        const matchesSearch = !q || r.date.toLowerCase().includes(q) || formatMonthLabel(r.date).toLowerCase().includes(q);
+        return matchesYear && matchesSearch;
+      });
+
+      tbody.innerHTML = filteredRows
+        .map((r) => {
+          const spread = r.ridge - r.sarimax;
+          const spreadColor = spread >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+          const spreadSign = spread >= 0 ? '+' : '';
+          const rLow = fmtNum(r.ridge - RMSE_SCORES.Ridge, 0);
+          const rHigh = fmtNum(r.ridge + RMSE_SCORES.Ridge, 0);
+          const sLow = fmtNum(r.sarimax - RMSE_SCORES.SARIMAX, 0);
+          const sHigh = fmtNum(r.sarimax + RMSE_SCORES.SARIMAX, 0);
+
+          return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+              <td class="py-2.5 px-4 font-sans font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                ${r.date} <span class="text-slate-400 text-[11px] ml-1">(${formatMonthLabel(r.date)})</span>
+              </td>
+              <td class="py-2.5 px-4 text-right text-amber-600 dark:text-amber-400 font-semibold">${fmtNum(r.sarimax, 2)}</td>
+              <td class="py-2.5 px-4 text-right text-emerald-600 dark:text-emerald-400 font-semibold">${fmtNum(r.ridge, 2)}</td>
+              <td class="py-2.5 px-4 text-right ${spreadColor}">${spreadSign}${fmtNum(spread, 2)}</td>
+              <td class="py-2.5 px-4 text-right text-slate-500 dark:text-slate-400">${rLow} – ${rHigh}</td>
+              <td class="py-2.5 px-4 text-right text-slate-500 dark:text-slate-400">${sLow} – ${sHigh}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function refreshAll() {
+      renderForecastLineChart();
+      updateKPIsAndTable();
+    }
+
+    // =========================================================================
+    // 5. RIDGE FILE UPLOAD & PASTE PARSER (CSV / XLSX / RAW NUMBERS)
+    // =========================================================================
+    function applyParsedRidgeValues(valuesArray) {
+      const feedback = document.getElementById('modalFeedback');
+      if (!valuesArray || valuesArray.length === 0) {
+        feedback.textContent = 'Could not find valid numeric forecast values. Please check your format.';
+        feedback.className = 'rounded-xl px-3.5 py-2.5 text-xs font-medium bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30';
+        feedback.classList.remove('hidden');
+        return false;
+      }
+
+      // Map values onto the 84-month timeline
+      const updated = state.data.map((row, idx) => {
+        const newRidge = idx < valuesArray.length && !isNaN(valuesArray[idx]) ? +Number(valuesArray[idx]).toFixed(2) : row.ridge;
+        return {
+          ...row,
+          ridge: newRidge,
+        };
+      });
+
+      state.data = updated;
+      state.isSimulatedRidge = false;
+      feedback.classList.add('hidden');
+      closeModal();
+      refreshAll();
+      showToast(`Loaded ${Math.min(valuesArray.length, 84)} Ridge forecast points!`);
+      return true;
+    }
+
+    function parseRawTextToNumbers(text) {
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const nums = [];
+
+      for (const line of lines) {
+        // Split by comma, tab, or semicolon
+        const parts = line.split(/[,;\t]+/).map((p) => p.trim());
+        if (parts.length >= 2) {
+          // Assume 2nd column (or last numeric column) is the forecast value
+          const candidate = parseFloat(parts[parts.length - 1].replace(/[^0-9.-]/g, ''));
+          if (!isNaN(candidate)) nums.push(candidate);
+        } else {
+          const candidate = parseFloat(parts[0].replace(/[^0-9.-]/g, ''));
+          if (!isNaN(candidate)) nums.push(candidate);
+        }
+      }
+      return nums;
+    }
+
+    function handleFileUpload(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+          const extracted = [];
+          for (const row of rows) {
+            if (!Array.isArray(row) || row.length === 0) continue;
+            // Find last numeric cell in the row (skips header rows & date strings)
+            let numericVal = null;
+            for (let c = row.length - 1; c >= 0; c--) {
+              const cell = row[c];
+              if (typeof cell === 'number' && !isNaN(cell) && cell > 100) {
+                numericVal = cell;
+                break;
+              } else if (typeof cell === 'string') {
+                const parsed = parseFloat(cell.replace(/,/g, ''));
+                if (!isNaN(parsed) && parsed > 100 && !cell.includes('-')) {
+                  numericVal = parsed;
+                  break;
+                }
+              }
+            }
+            if (numericVal !== null) extracted.push(numericVal);
+          }
+
+          applyParsedRidgeValues(extracted);
+        } catch (err) {
+          const feedback = document.getElementById('modalFeedback');
+          feedback.textContent = 'Error reading file. Ensure it is a valid CSV or Excel spreadsheet.';
+          feedback.className = 'rounded-xl px-3.5 py-2.5 text-xs font-medium bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30';
+          feedback.classList.remove('hidden');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS & MODAL CONTROLS
+    // =========================================================================
+    const modal = document.getElementById('ridgeModal');
+    const openModal = () => {
+      document.getElementById('modalFeedback').classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+    const closeModal = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    document.getElementById('openRidgeModalBtn').addEventListener('click', openModal);
+    document.getElementById('bannerUploadBtn').addEventListener('click', openModal);
+    document.getElementById('cardUploadBtn').addEventListener('click', openModal);
+    document.getElementById('closeRidgeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('cancelRidgeModalBtn').addEventListener('click', closeModal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    document.getElementById('ridgeFileInput').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleFileUpload(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('applyRidgePasteBtn').addEventListener('click', () => {
+      const raw = document.getElementById('ridgePasteArea').value;
+      const parsed = parseRawTextToNumbers(raw);
+      applyParsedRidgeValues(parsed);
+    });
+
+    document.getElementById('resetSimulatedBtn').addEventListener('click', () => {
+      state.data = generateSimulatedRidgeBaseline();
+      state.isSimulatedRidge = true;
+      document.getElementById('ridgePasteArea').value = '';
+      closeModal();
+      refreshAll();
+      showToast('Reset Ridge trajectory to simulated baseline');
+    });
+
+    // Theme Toggle
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      renderForecastLineChart();
+      renderBenchmarkBarChart();
+    });
+
+    // Confidence Band Toggles
+    document.getElementById('toggleRidgeBand').addEventListener('change', (e) => {
+      state.showRidgeBand = e.target.checked;
+      renderForecastLineChart();
+    });
+
+    document.getElementById('toggleSarimaxBand').addEventListener('change', (e) => {
+      state.showSarimaxBand = e.target.checked;
+      renderForecastLineChart();
+    });
+
+    // Aggregation Segmented Buttons
+    document.querySelectorAll('.agg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aggregation = btn.dataset.agg;
+        document.querySelectorAll('.agg-btn').forEach((b) => {
+          b.className =
+            'agg-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+        });
+        btn.className =
+          'agg-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition cursor-pointer';
+        renderForecastLineChart();
+      });
+    });
+
+    // Year Filter Buttons
+    document.querySelectorAll('.year-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedYear = btn.dataset.year;
+        document.querySelectorAll('.year-btn').forEach((b) => {
+          b.className =
+            'year-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer';
+        });
+        btn.className =
+          'year-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer';
+        refreshAll();
+      });
+    });
+
+    // Table Search Input
+    document.getElementById('tableSearchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      updateKPIsAndTable();
+    });
+
+    // Export Combined CSV
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const headers = [
+        'Date',
+        'SARIMAX_Forecast_kWh',
+        'Ridge_Forecast_kWh',
+        'Spread_Ridge_Minus_SARIMAX',
+        'Ridge_Lower_RMSE',
+        'Ridge_Upper_RMSE',
+        'SARIMAX_Lower_RMSE',
+        'SARIMAX_Upper_RMSE',
+      ];
+      const csvLines = [headers.join(',')];
+      state.data.forEach((r) => {
+        const spread = (r.ridge - r.sarimax).toFixed(2);
+        csvLines.push(
+          [
+            r.date,
+            r.sarimax.toFixed(2),
+            r.ridge.toFixed(2),
+            spread,
+            (r.ridge - RMSE_SCORES.Ridge).toFixed(2),
+            (r.ridge + RMSE_SCORES.Ridge).toFixed(2),
+            (r.sarimax - RMSE_SCORES.SARIMAX).toFixed(2),
+            (r.sarimax + RMSE_SCORES.SARIMAX).toFixed(2),
+          ].join(',')
+        );
+      });
+
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'SARIMAX_vs_Ridge_Forecast_2025_2031.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported SARIMAX_vs_Ridge_Forecast_2025_2031.csv');
+    });
+
+    // Initial Render
+    window.addEventListener('DOMContentLoaded', () => {
+      renderForecastLineChart();
+      renderBenchmarkBarChart();
+      updateKPIsAndTable();
+    });
+  </script>
+</body>
+</html>
